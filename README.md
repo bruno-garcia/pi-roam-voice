@@ -4,7 +4,7 @@ Experimental macOS (Apple Silicon) plugin for Pi Roam. Dictate, talk hands-free,
 
 ## Setup
 
-Requires Apple Silicon macOS, Pi Roam 1.12, Node.js 24 or later, [Homebrew](https://brew.sh/) and `uv`. Run setup on the Mac **hosting Pi Roam**, using the same macOS account. No model downloads or install scripts run automatically when you add the plugin.
+Requires Apple Silicon macOS, Pi Roam 1.12, Node.js 26.15.1 or later for the Pi Roam CLI, [Homebrew](https://brew.sh/) and `uv`. Run setup on the Mac **hosting Pi Roam**, using the same macOS account. No model downloads or install scripts run automatically when you add the plugin.
 
 ```sh
 brew install whisper-cpp uv
@@ -65,7 +65,7 @@ The play triangle beside Copy and Quote reads a completed answer from the beginn
 
 ## Tests
 
-From a checkout with Node 24 or later, run `npm ci --ignore-scripts`, `npm run check` and `npm test`. These checks cover speech timing and text handling without microphone access or model downloads.
+From a checkout with Node 26.15.1 or later, run `npm ci --ignore-scripts`, `npm run check` and `npm test`. These checks cover speech timing and text handling without microphone access or model downloads.
 
 ## License
 
