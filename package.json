@@ -1,0 +1,30 @@
+{
+  "name": "pi-roam-voice",
+  "version": "0.0.1",
+  "description": "Dictate a draft or have a hands-free conversation with automatic sending and spoken replies.",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:bruno-garcia/pi-roam-voice",
+  "keywords": [
+    "pi-roam-plugin",
+    "voice",
+    "dictation",
+    "whisper",
+    "kokoro"
+  ],
+  "files": [
+    "plugin.json",
+    "*.ts",
+    "*.tsx",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.12.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-roam": "1.12.0"
+  }
+}

@@ -49,3 +49,7 @@ The play triangle beside Copy and Quote reads a completed answer from the beginn
 ## Tests
 
 Run `node --test test/*.test.mjs` with Node 24 or later. These checks cover speech timing and text handling without microphone access or model downloads.
+
+## License
+
+Pi Roam Voice is licensed under the [MIT License](LICENSE). Separately installed software, models and voice weights are covered by their respective upstream licenses.
