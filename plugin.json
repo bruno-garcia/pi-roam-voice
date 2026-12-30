@@ -1,0 +1,7 @@
+{
+  "name": "local.roam-voice",
+  "version": "0.5.0",
+  "title": "Pi Roam Voice",
+  "description": "Dictate a draft or have a hands-free conversation with automatic sending and spoken replies.",
+  "requires": ["pi.transcript", "pi.sign-in"]
+}
