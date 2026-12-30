@@ -196,7 +196,8 @@ export function Engine({ call }: { call: Call }) {
             const message = entry.model?.[0];
             if (author) {
               if (author.kind === "person") {
-                const content = message?.content;
+                const content =
+                  message?.role === "user" ? message.content : undefined;
                 const said = Array.isArray(content)
                   ? saidParts(content, entry)
                       .map((p) => (p.type === "text" ? p.text : ""))

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.2]
+
+- Install the plugin from npm and set up the local speech runtime with a separate, opt-in command. The installer verifies each model file against a pinned SHA-256 checksum.
+- Check the runtime with `pi-roam-voice-setup --check`.
+- Fix TypeScript narrowing when matching a spoken request to a user message. Add Pi Roam plugin validation and CI checks.
+
+[Setup instructions for Apple Silicon Macs](https://github.com/bruno-garcia/pi-roam-voice/blob/v0.0.2/README.md#setup)
+
 ## [0.0.1]
 
 First release of Pi Roam Voice for macOS on Apple Silicon.

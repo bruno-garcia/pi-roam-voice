@@ -4,7 +4,24 @@ Experimental macOS (Apple Silicon) plugin for Pi Roam. Dictate, talk hands-free,
 
 ## Setup
 
-Tested components: Pi Roam 1.12, Homebrew whisper.cpp, Python 3.12 and kokoro-onnx 0.7.0. Use a trusted Mac with Homebrew and `uv`. This repository does not bundle model weights, binaries, accounts or virtual environments. Check the upstream licenses and verify model downloads before use.
+Requires Apple Silicon macOS, Pi Roam 1.12, Node.js 24 or later, [Homebrew](https://brew.sh/) and `uv`. Run setup on the Mac **hosting Pi Roam**, using the same macOS account. No model downloads or install scripts run automatically when you add the plugin.
+
+```sh
+brew install whisper-cpp uv
+npx --package=pi-roam-voice@0.0.2 pi-roam-voice-setup
+```
+
+The setup command asks before downloading about 270 MB of model files plus Python 3.12 and dependencies. It verifies the four model files with SHA-256. Use `pi-roam-voice-setup --check` with the same `npx --package=pi-roam-voice@0.0.2` prefix to check the local runtime without re-running setup.
+
+In **Pi Roam → Plugins → Add plugin**, enter `npm:pi-roam-voice@0.0.2`. Alternatively, if the Pi Roam CLI is on your PATH:
+
+```sh
+pi-roam plugin install npm:pi-roam-voice@0.0.2
+```
+
+Plugins run trusted code on the server. Review the source first. Do not enable two versions at once. This plugin does not bundle model weights or binaries. Whisper, Kokoro, Silero and their dependencies have separate upstream licenses.
+
+### Manual setup from source
 
 1. Install `brew install whisper-cpp` and check that `/opt/homebrew/bin/whisper-cli` exists.
 2. Prepare the local runtime:
@@ -48,7 +65,7 @@ The play triangle beside Copy and Quote reads a completed answer from the beginn
 
 ## Tests
 
-Run `node --test test/*.test.mjs` with Node 24 or later. These checks cover speech timing and text handling without microphone access or model downloads.
+From a checkout with Node 24 or later, run `npm ci --ignore-scripts`, `npm run check` and `npm test`. These checks cover speech timing and text handling without microphone access or model downloads.
 
 ## License
 
