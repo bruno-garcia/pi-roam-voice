@@ -1,3 +1,4 @@
+import { NewCall } from "./new-call.tsx";
 import { Conversation, Calls } from "./call-ui.tsx";
 import { running } from "./call-state.ts";
 import { recognize } from "./recognize.ts";
@@ -215,6 +216,7 @@ function Recorder({ insert, focus, where }: ComposerButtonProps) {
         position: "relative",
       }}
     >
+      {!active && !where.session && <NewCall workspace={where.workspace} />}
       {!active && where.session && where.conversation !== undefined && (
         <Conversation
           session={where.session}

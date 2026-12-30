@@ -37,14 +37,19 @@ export function end(call: Call | undefined, error?: string) {
   }
   publish({ phase: "", error });
 }
-export function begin(target: Target) {
+export function begin(
+  target: Target,
+  prepared?: Pick<Call, "audio" | "ready">,
+) {
   end(running);
   try {
-    const audio = new AudioContext();
-    const ready = audio.resume().then(
-      () => true,
-      () => false,
-    );
+    const audio = prepared?.audio ?? new AudioContext();
+    const ready =
+      prepared?.ready ??
+      audio.resume().then(
+        () => true,
+        () => false,
+      );
     const call: Call = {
       target: { ...target },
       path: location.pathname + location.search,

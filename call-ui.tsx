@@ -114,13 +114,25 @@ export function Conversation(target: Target) {
   const title = call
     ? "Switch voice call to this session"
     : "Start voice call · auto-send and listen";
+  return <WaveButton title={title} start={() => begin(target)} />;
+}
+export function WaveButton({
+  title,
+  start,
+  disabled,
+}: {
+  title: string;
+  start: () => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       style={base}
+      disabled={disabled}
       title={title}
       aria-label={title}
-      onClick={() => begin(target)}
+      onClick={start}
     >
       <svg
         width="20"
