@@ -1,5 +1,6 @@
 import { PAGE_SIGN_IN_STORAGE } from "@earendil-works/pi-roam/v1";
 import { speechRoute } from "./plugin.ts";
+import { playQueue } from "./stream.ts";
 import { phrases } from "./turns.ts";
 
 async function render(ctx: AudioContext, text: string, signal: AbortSignal) {
@@ -53,36 +54,43 @@ function play(
 export async function talk(
   ctx: AudioContext,
   output: GainNode,
-  text: string,
+  text: string | AsyncIterable<string>,
   signal: AbortSignal,
   mac: (s: string, a: AbortSignal) => Promise<void>,
   onVoice: (name: string) => void,
 ) {
-  const parts = phrases(text);
-  let fallback = false;
-  const prepare = (i: number) =>
-    i < parts.length && !fallback
-      ? render(ctx, parts[i]!, signal).catch(() => null)
-      : Promise.resolve(null);
-  let ready = prepare(0);
-  for (let i = 0; i < parts.length; i++) {
-    const buffer = await ready;
-    signal.throwIfAborted();
-    if (!buffer) fallback = true;
-    ready = prepare(i + 1);
-    if (buffer) {
-      onVoice("Kokoro");
-      await play(ctx, output, buffer, signal);
-    } else {
-      onVoice("Mac voice");
-      await mac(parts[i]!, signal);
-    }
-    if (i + 1 < parts.length)
-      await new Promise((r) =>
-        setTimeout(r, /[.!?]$/.test(parts[i]!) ? 130 : 45),
-      );
-    signal.throwIfAborted();
+  async function* fixed(value: string) {
+    yield* phrases(value);
   }
+  let fallback = false;
+  let nextStart = 0;
+  await playQueue(
+    typeof text === "string" ? fixed(text) : text,
+    signal,
+    async (part) => {
+      if (fallback) return null;
+      try {
+        return await render(ctx, part, signal);
+      } catch {
+        signal.throwIfAborted();
+        fallback = true;
+        return null;
+      }
+    },
+    async (part, buffer) => {
+      const gap = nextStart - performance.now();
+      if (gap > 0) await new Promise((r) => setTimeout(r, gap));
+      signal.throwIfAborted();
+      if (buffer) {
+        onVoice("Kokoro");
+        await play(ctx, output, buffer, signal);
+      } else {
+        onVoice("Mac voice");
+        await mac(part, signal);
+      }
+      nextStart = performance.now() + (/[.!?]$/.test(part) ? 130 : 45);
+    },
+  );
 }
 
 function voice() {

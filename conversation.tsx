@@ -10,7 +10,8 @@ import {
 import { useRef, useEffect, useLayoutEffect } from "react";
 import { checkSpeech, recognize } from "./recognize.ts";
 import { talk, say } from "./playback.ts";
-import { Gate, spoken, Interrupt, echo } from "./turns.ts";
+import { Narration, type SpeechSnapshot } from "./stream.ts";
+import { Gate, Interrupt, echo } from "./turns.ts";
 import { end, status, type Call } from "./call-state.ts";
 const read = ["view"] as const;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -108,8 +109,9 @@ export function Engine({ call }: { call: Call }) {
       let lead: Float32Array[] = [];
       let previous = "";
       while (!signal.aborted) {
-        if (!latest.current || busy(latest.current))
+        if (!latest.current || (!lead.length && busy(latest.current)))
           throw new Error("Wait until Pi finishes, then restart voice.");
+        const interrupted = lead.length > 0;
         const gate = new Gate();
         for (const frame of lead) gate.push(frame, rate);
         lead = [];
@@ -159,6 +161,16 @@ export function Engine({ call }: { call: Call }) {
           stop();
           return;
         }
+        // Interrupting speech does not cancel agent work. Let the user speak
+        // immediately, but don't confuse the previous run with the next reply.
+        if (interrupted && latest.current && busy(latest.current)) {
+          setPhase("Waiting for Pi…");
+          const until = Date.now() + 30000;
+          while (latest.current && busy(latest.current) && Date.now() < until) {
+            await wait(100);
+            signal.throwIfAborted();
+          }
+        }
         const before = latest.current;
         if (!before || busy(before) || document.hidden)
           throw new Error("Conversation unavailable or busy. Nothing sent.");
@@ -181,64 +193,75 @@ export function Engine({ call }: { call: Call }) {
           throw new Error(
             result.kind === "failed" ? result.error : "Send busy.",
           );
-        let reply = "";
+        const playing = new AbortController();
+        const narration = new Narration();
         const deadline = Date.now() + 300000;
-        while (!reply) {
-          await wait(150);
-          signal.throwIfAborted();
-          const v = latest.current;
-          if (!v || Date.now() > deadline)
-            throw new Error("No completed reply yet. Check the chat.");
-          for (const entry of v.entries) {
-            if (entry.id <= cursor) continue;
-            cursor = entry.id;
-            const author = inputAuthor(entry);
-            const message = entry.model?.[0];
-            if (author) {
-              if (author.kind === "person") {
-                const content =
-                  message?.role === "user" ? message.content : undefined;
-                const said = Array.isArray(content)
-                  ? saidParts(content, entry)
-                      .map((p) => (p.type === "text" ? p.text : ""))
-                      .join("")
-                  : content;
-                if (
-                  matched ||
-                  author.person !== person ||
-                  said?.trim() !== text
-                )
-                  throw new Error("Another message arrived. Voice paused.");
-                matched = true;
+        async function* incoming() {
+          while (!playing.signal.aborted) {
+            const v = latest.current;
+            if (!v || Date.now() > deadline)
+              throw new Error("No completed reply yet. Check the chat.");
+            for (const entry of v.entries) {
+              if (entry.id <= cursor) continue;
+              cursor = entry.id;
+              const author = inputAuthor(entry);
+              const message = entry.model?.[0];
+              if (author) {
+                if (author.kind === "person") {
+                  const content =
+                    message?.role === "user" ? message.content : undefined;
+                  const said = Array.isArray(content)
+                    ? saidParts(content, entry)
+                        .map((p) => (p.type === "text" ? p.text : ""))
+                        .join("")
+                    : content;
+                  if (
+                    matched ||
+                    author.person !== person ||
+                    said?.trim() !== text
+                  )
+                    throw new Error("Another message arrived. Voice paused.");
+                  matched = true;
+                }
+                continue;
               }
-              continue;
+              if (
+                !matched ||
+                entry.kind !== "pi.assistant" ||
+                message?.role !== "assistant"
+              )
+                continue;
+              if (
+                message.stopReason === "error" ||
+                message.stopReason === "aborted"
+              )
+                throw new Error("Pi stopped. Check the chat.");
+              if (message.stopReason === "stop") {
+                yield* narration.take({ message, final: true });
+                return;
+              }
             }
-            if (
-              !matched ||
-              entry.kind !== "pi.assistant" ||
-              message?.role !== "assistant"
-            )
-              continue;
-            if (
-              message.stopReason === "error" ||
-              message.stopReason === "aborted"
-            )
-              throw new Error("Pi stopped. Check the chat.");
-            if (message.stopReason === "stop")
-              reply =
-                spoken(
-                  message.content
-                    .map((p) => (p.type === "text" ? p.text : ""))
-                    .join(" "),
-                ) || "See the chat.";
+            if (matched) {
+              const live = v.docs["pi.live"] as
+                | { generation?: { message?: SpeechSnapshot["message"] } }
+                | undefined;
+              yield* narration.take({
+                message: live?.generation?.message,
+                final: false,
+              });
+            }
+            await wait(75);
           }
         }
-        const playing = new AbortController();
         const detector = new Interrupt();
         let pendingCheck: Promise<void> | undefined;
         const cancelSpeech = () => playing.abort();
         signal.addEventListener("abort", cancelSpeech, { once: true });
-        if (call.interrupt) {
+        let listeningForInterrupt = false;
+        const onVoice = (name: string) => {
+          setPhase(name);
+          if (listeningForInterrupt || !call.interrupt || !node) return;
+          listeningForInterrupt = true;
           track.enabled = true;
           let ducked = false;
           const adjust = () => {
@@ -275,14 +298,13 @@ export function Engine({ call }: { call: Call }) {
                   return;
                 }
                 lead = detector.frames;
-                previous = reply;
+                previous = narration.text;
                 playing.abort();
               });
           };
-        }
-        setPhase("Preparing voice…");
+        };
         try {
-          await talk(audio, volume, reply, playing.signal, say, setPhase);
+          await talk(audio, volume, incoming(), playing.signal, say, onVoice);
           // A word can overlap the last syllable. Keep capturing during the tail.
           if (!playing.signal.aborted) await wait(230);
           if (!playing.signal.aborted && pendingCheck) await pendingCheck;
@@ -293,7 +315,7 @@ export function Engine({ call }: { call: Call }) {
             call.interrupt
           ) {
             lead = detector.frames;
-            previous = reply;
+            previous = narration.text;
           }
         } catch (e) {
           if (!playing.signal.aborted) throw e;
